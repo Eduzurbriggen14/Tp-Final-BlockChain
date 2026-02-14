@@ -34,6 +34,9 @@ setRequiredVars:
 	@cast send ${CONTRACT_CCNFT} "setMaxBatchCount(uint16)" 8 $(CONFIG_SEPOLIA)
 	@cast send ${CONTRACT_CCNFT} "setBuyFee(uint16)" 10 $(CONFIG_SEPOLIA)
 
+setBaseURI:
+    @cast send ${CONTRACT_CCNFT} "setBaseURI(string)" "http://localhost:8000/metadata/" ${CONFIG_SEPOLIA}
+	
 addValidValues:
 	@cast send ${CONTRACT_CCNFT} "addValidValues(uint256)" 24000000000000000000000 $(CONFIG_SEPOLIA)
 

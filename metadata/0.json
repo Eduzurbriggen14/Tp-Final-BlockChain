@@ -1,0 +1,11 @@
+{
+  "name": "NFT #0",
+  "description": "NFT - Blockchain",
+  "image": "https://gateway.pinata.cloud/ipfs/bafybeibz3srzishy7bbnk2gmfxkos7x44mtkpoi35wmrps2dqwhktxq6kq/1.png",
+  "attributes": [
+    {
+      "trait_type": "Precio",
+      "value": "24000000000000000000000 wei"
+    }
+  ]
+}
