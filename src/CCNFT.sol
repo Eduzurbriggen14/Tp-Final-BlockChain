@@ -5,6 +5,7 @@ import "lib/openzeppelin-contracts/contracts/token/ERC721/ERC721.sol";
 import "lib/openzeppelin-contracts/contracts/token/ERC721/extensions/ERC721Enumerable.sol";
 import "lib/openzeppelin-contracts/contracts/token/ERC20/IERC20.sol";
 import "lib/openzeppelin-contracts/contracts/utils/Counters.sol";
+import "lib/openzeppelin-contracts/contracts/utils/Strings.sol";
 import "lib/openzeppelin-contracts/contracts/access/Ownable.sol";
 import "lib/openzeppelin-contracts/contracts/security/ReentrancyGuard.sol";
 
@@ -90,6 +91,8 @@ contract CCNFT is ERC721Enumerable, Ownable, ReentrancyGuard {
     // Referencia al contrato ERC20 manejador de fondos.
     IERC20 public fundsToken;
 
+    // URL base para los metadatos de los NFTs
+    string public baseURI;
 
     // Constructor (nombre y símbolo del NFT).
     constructor(
@@ -104,20 +107,15 @@ contract CCNFT is ERC721Enumerable, Ownable, ReentrancyGuard {
     // Parametro value: El valor de cada NFT que se está comprando.
     // Parametro amount: La cantidad de NFTs que se quieren comprar.
     function buy(uint256 value, uint256 amount) external nonReentrant {
-        require(canBuy, "La compra no esta disponible"); // Verificación de permisos de la compra con "canBuy". Incluir un mensaje de falla.
-
-        // Verificacón de la cantidad de NFTs a comprar sea mayor que 0 y menor o igual al máximo permitido (maxBatchCount). Incluir un mensaje de falla.
+        require(canBuy, "La compra no esta disponible");
         require(amount > 0 && amount <= maxBatchCount, "Cantidad no Valida");
-
-        require(validValues[value], "Valor no valido"); // Verificación del valor especificado para los NFTs según los valores permitidos en validValues. Incluir un mensaje de falla.
-
-        // Verificacón del valor total después de la compra (no debe exeder el valor máximo permitido "maxValueToRaise"). Incluir un mensaje de falla.
+        require(validValues[value], "Valor no valido");
+        // El valor total después de la compra no debe exceder el máximo permitido
         require(
-            totalValue + value <= maxValueToRaise,
+            totalValue + (value * amount) <= maxValueToRaise,
             "El total de ntf supera el valor maximo"
         );
-
-        totalValue += value; // Incremento del valor total acumulado por el valor de los NFTs comprados.
+        totalValue += value * amount; // Incremento correcto del valor total acumulado
 
         for (uint256 i = 0; i < amount; i++) {
             // Bucle desde 1 hasta amount (inclusive) para mintear la cantidad especificada de NFTs.
@@ -155,39 +153,29 @@ contract CCNFT is ERC721Enumerable, Ownable, ReentrancyGuard {
 
     // Parámetros: Lista de IDs de tokens de reclamo (utilizar calldata).
     function claim(uint256[] calldata listTokenId) external nonReentrant {
-        require(canClaim, "No se puede reclamar nft"); // Verificacón habilitación de "reclamo" (canClaim). Incluir un mensaje de falla.
-
+        require(canClaim, "No se puede reclamar nft");
         require(
             listTokenId.length > 0 && listTokenId.length <= maxBatchCount,
             "Cantidad a reclamar invalida"
-        ); // Verificacón de la cantidad de tokens a reclamar (mayor que 0 y menor o igual a maxBatchCount). Incluir un mensaje de falla.
-        uint256 claimValue = 0; // Inicializacion de claimValue a 0.
-        TokenSale storage tokenSale; // Variable tokenSale.
+        );
+        uint256 claimValue = 0;
+        TokenSale storage tokenSale;
         for (uint256 i = 0; i < listTokenId.length; i++) {
-            // Bucle para iterar a través de cada token ID en listTokenId.
-
-            require(_exists(listTokenId[i]), "Token Id invaldo"); // Verificacón listTokenId[i] exista. Incluir un mensaje de falla.
-
-            // Verificamos que el llamador de la función (_msgSender()) sea el propietario del token. Si no es así, la transacción falla con el mensaje "Only owner can Claim".
-            require(
-                ownerOf(listTokenId[i]) == _msgSender(),
-                "Solo el propietario puede reclamar"
-            ); // Verificacón que _msgSender()) sea el propietario del token. Incluir un mensaje de falla.
-            claimValue += values[listTokenId[i]]; // Suma de el valor del token al claimValue acumulado.
-            values[listTokenId[i]]; // Reseteo del valor del token a 0.
-
-            tokenSale = tokensOnSale[listTokenId[i]]; // Acceso a la información de venta del token
-            tokenSale.onSale = false; // Desactivacion del estado de venta.
-            tokenSale.price = 0; // Desactivacion del estado de venta.
-
-            _removeFromArray(listTokensOnSale, listTokenId[i]); // Remover el token de la lista de tokens en venta.
-            _burn(listTokenId[i]); // Quemar el token, eliminándolo permanentemente de la circulación.
-            emit Claim(_msgSender(), listTokenId[i]); // Registrar el ID y propietario del token reclamado.
+            require(_exists(listTokenId[i]), "Token Id invaldo");
+            require(ownerOf(listTokenId[i]) == _msgSender(), "Solo el propietario puede reclamar");
+            claimValue += values[listTokenId[i]];
+            values[listTokenId[i]] = 0; // Reseteo correcto del valor del token
+            tokenSale = tokensOnSale[listTokenId[i]];
+            tokenSale.onSale = false;
+            tokenSale.price = 0;
+            _removeFromArray(listTokensOnSale, listTokenId[i]);
+            _burn(listTokenId[i]);
+            emit Claim(_msgSender(), listTokenId[i]);
         }
-        totalValue -= claimValue; // Reducir el totalValue acumulado.
-
+        totalValue -= claimValue;
         // Calculo del monto total a transferir (claimValue + (claimValue * profitToPay / 10000)).
         // Transferir los fondos desde fundsCollector al (_msgSender()).
+        // Se recomienda que el contrato tenga los fondos y use transfer, pero si se usa transferFrom, asegurarse de que el contrato esté aprobado.
         if (
             !fundsToken.transferFrom(
                 fundsCollector,
@@ -195,7 +183,7 @@ contract CCNFT is ERC721Enumerable, Ownable, ReentrancyGuard {
                 claimValue + ((claimValue * profitToPay) / 10000)
             )
         ) {
-            revert("cannot send funds"); // Incluir un mensaje de falla.
+            revert("cannot send funds");
         }
     }
 
@@ -245,7 +233,7 @@ contract CCNFT is ERC721Enumerable, Ownable, ReentrancyGuard {
     tokenSale.onSale = false; // NFT no disponible para la venta.
     tokenSale.price = 0; // Reseteo del precio de venta del NFT.
     _removeFromArray(listTokensOnSale, tokenId); // Remover el tokenId de la lista listTokensOnSale de NFTs.
-}
+    }
 
     // Función para poner en venta un NFT.
     function putOnSale(uint256 tokenId, uint256 price) external {
@@ -293,6 +281,11 @@ contract CCNFT is ERC721Enumerable, Ownable, ReentrancyGuard {
     // Utilizamos funciones auxiliares para manipular listas y encontrar valores dentro de ellas.
 
     // SETTERS
+
+    // Establece la URL base para los metadatos de los NFTs
+    function setBaseURI(string memory _baseURI) external onlyOwner {
+        baseURI = _baseURI;
+    }
 
     // Utilización del token ERC20 para transacciones.
     function setFundsToken(address _fundsToken) external onlyOwner {
@@ -382,6 +375,12 @@ contract CCNFT is ERC721Enumerable, Ownable, ReentrancyGuard {
     }
 
     // GETTERS
+
+    // Obtener la URL del metadata del NFT
+    function tokenURI(uint256 tokenId) public view override returns (string memory) {
+        require(_exists(tokenId), "Token no existe");
+        return string(abi.encodePacked(baseURI, Strings.toString(tokenId), ".json"));
+    }
 
     // IDs de los tokens que están disponibles para la venta.
     function getListTokensOnSale() external view returns (uint256[] memory) {
