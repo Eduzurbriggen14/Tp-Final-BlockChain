@@ -1,11 +1,9 @@
 {
-  "name": "NFT #1",
-  "description": "NFT - Blockchain",
-  "image": "https://gateway.pinata.cloud/ipfs/bafybeibz3srzishy7bbnk2gmfxkos7x44mtkpoi35wmrps2dqwhktxq6kq/2.png",
+  "name": "CCNFT #1",
+  "description": "NFT de la colección académica CCNFT.",
+  "image": "ipfs/bafkreihptybrrjinczn62vdfn7iva72e3vg4wa3uhsi3qjzwsywqi53p4m",
   "attributes": [
-    {
-      "trait_type": "Precio",
-      "value": "24000000000000000000000 wei"
-    }
+    { "trait_type": "Collection", "value": "CCNFT" },
+    { "trait_type": "Value", "value": "24000 BUSD" }
   ]
 }
